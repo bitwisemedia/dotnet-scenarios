@@ -29,6 +29,40 @@ public sealed class DocumentStoreTests : IDisposable
     }
 
     [Fact]
+    public void OpenDocument_RejectsParentDirectoryTraversal()
+    {
+        Assert.Throws<ArgumentException>(() => _store.OpenDocument("../../../../etc/passwd"));
+    }
+
+    [Fact]
+    public void OpenDocument_RejectsAbsolutePath()
+    {
+        var outsideFile = Path.Combine(Path.GetTempPath(), $"depot-outside-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(outsideFile, "secret");
+
+        try
+        {
+            Assert.Throws<ArgumentException>(() => _store.OpenDocument(outsideFile));
+        }
+        finally
+        {
+            File.Delete(outsideFile);
+        }
+    }
+
+    [Fact]
+    public void OpenDocument_AllowsNestedPathThatStaysWithinRoot()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "sub"));
+        File.WriteAllText(Path.Combine(_root, "note.txt"), "hello");
+
+        using var stream = _store.OpenDocument(Path.Combine("sub", "..", "note.txt"));
+        using var reader = new StreamReader(stream);
+
+        Assert.Equal("hello", reader.ReadToEnd());
+    }
+
+    [Fact]
     public void OpenManifest_RejectsNonGuidBatchId()
     {
         Assert.Throws<ArgumentException>(() => _store.OpenManifest("not-a-guid"));

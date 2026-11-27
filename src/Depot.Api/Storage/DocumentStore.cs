@@ -20,7 +20,19 @@ public sealed partial class DocumentStore
     /// </summary>
     public Stream OpenDocument(string name)
     {
-        var path = Path.Combine(_root, name);
+        if (string.IsNullOrEmpty(name))
+        {
+            throw new ArgumentException("document name must not be empty", nameof(name));
+        }
+
+        var root = Path.GetFullPath(_root);
+        var path = Path.GetFullPath(Path.Combine(root, name));
+
+        if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("document name escapes the document root", nameof(name));
+        }
+
         return File.OpenRead(path);
     }
 
